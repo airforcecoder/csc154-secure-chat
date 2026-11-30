@@ -89,12 +89,38 @@ The tests for encryption, signatures, wrong keys and changed messages passed.
 
 ## Deliverables (From the Project Assignment)
 
-- [ ] **ZIP file:** Include the server code, client code, cryptographic module, and README with exact execution instructions. **Do not include private keys or passwords.**
-- [ ] **Two-minute video demonstration:** Show the server, multiple clients, encrypted message exchange, client-side decryption, and at least one error or security test.
-- [ ] **1–2 page PDF report:** Summarize the project design, encryption and decryption process, testing results, challenges, and limitations.
-- [ ] **GitHub repository link:** Submit a link containing the complete source code, `requirements.txt`, README, and supporting project files.
+### 1. ZIP file - project code
 
-**For the demonstration:** The assignment asks for Alice, Bob, and Carol connected to the same server, a verified and decrypted message from Alice to Bob, server logs showing ciphertext rather than plaintext, and malicious-server attack examples.
+Include these six files. **`crypto_utils.py` is the cryptographic module** the professor is referring to. The project also needs `protocol.py` because the client and server import it.
+
+- [ ] `server.py` - TCP server, message routing and malicious-server modes
+- [ ] `client.py` - client registration, sending, receiving and verifying messages
+- [ ] `crypto_utils.py` - **cryptographic module:** RSA keys, AES encryption/decryption and digital signatures
+- [ ] `protocol.py` - JSON message sending and receiving functions
+- [ ] `requirements.txt` - Python dependency for setup
+- [ ] `README.md` - setup, commands and testing instructions
+
+The PDF does not specifically require the individual test/demo files inside the ZIP, but **include them as supporting project files** so the professor can run your tests and demonstrations:
+
+- [ ] `test_encryption.py` - encryption, signing and message-tampering tests
+- [ ] `test_fingerprints.py` - trusted public-key fingerprint tests
+- [ ] `test_keys.py` - RSA key saving/loading and password test
+- [ ] `test_protocol.py` - JSON/TCP protocol tests
+- [ ] `test_public_keys.py` - public-key registration and lookup tests
+- [ ] `test_server.py` - server registration and user-list tests
+- [ ] `demo_windows.py` - paced malicious-server demo in separate Alice, Bob and Carol windows
+- [ ] `demo_malicious.py` - malicious-server demo in one labeled terminal
+- [ ] `open_demo_windows.ps1` - opens separate Windows client/server terminals for a manual demo
+
+**Do not include:** the `keys/` folder, `*_private.pem` files, passwords, `.venv/`, or `__pycache__/`. `.gitignore` can stay in the GitHub repository; it is not needed to run the ZIP.
+
+### 2. Other submissions
+
+- [ ] **Two-minute video demonstration:** Show the server, multiple clients, encrypted message exchange, client-side decryption, and at least one error or security test. Submit the video file separately as instructed.
+- [ ] **1-2 page PDF report:** Summarize the project design, encryption and decryption process, testing results, challenges, and limitations. Submit the report PDF separately.
+- [ ] **GitHub repository link:** Submit https://github.com/airforcecoder/csc154-secure-chat containing the full source code, `requirements.txt`, README and supporting files.
+
+**For the video:** The assignment asks for Alice, Bob, and Carol connected to the same server, a verified and decrypted message from Alice to Bob, server logs showing ciphertext rather than plaintext, and malicious-server attack examples.
 
 ## Progress
 
