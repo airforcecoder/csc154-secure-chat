@@ -62,7 +62,7 @@ def test_public_keys():
         # Alice gets notified that Bob joined
         receive_json(alice_reader)
 
-    print("\nTEST 2: Alice asks the server for Bob's public key. It must return the exact PEM key Bob registered.")
+        print("\nTEST 2: Alice asks the server for Bob's public key. It must return the exact PEM key Bob registered.")
         # Ask the server for Bob's public key
         send_json(alice, {
             "type": "key_request",
@@ -79,7 +79,7 @@ def test_public_keys():
         print("PASS: Alice received Bob's correct public key!")
 
         
-    print("\nTEST 3: Alice requests Carol's key while Carol is offline. The server must return an error.")
+        print("\nTEST 3: Alice requests Carol's key while Carol is offline. The server must return an error.")
         # Now lets see what happens if Alice asks for someone who isn't online.
         # The server should send an error instead of a public key.
         send_json(alice, {
@@ -96,7 +96,7 @@ def test_public_keys():
             raise AssertionError("ERROR: Server returned a key for an unknown user!")
 
 
-    print("\nTEST 4: A client registers with invalid text instead of an RSA public key. The server must reject it.")
+        print("\nTEST 4: A client registers with invalid text instead of an RSA public key. The server must reject it.")
         # Now lets test someone trying to register with a fake public key.
         # The server should reject it because it isn't a real RSA key.
         fake = socket.create_connection(("127.0.0.1", 5000))
