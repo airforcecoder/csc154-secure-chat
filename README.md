@@ -87,6 +87,15 @@ python test_encryption.py
 
 The tests for encryption, signatures, wrong keys and changed messages passed.
 
+## Deliverables (From the Project Assignment)
+
+- [ ] **ZIP file:** Include the server code, client code, cryptographic module, and README with exact execution instructions. **Do not include private keys or passwords.**
+- [ ] **Two-minute video demonstration:** Show the server, multiple clients, encrypted message exchange, client-side decryption, and at least one error or security test.
+- [ ] **1–2 page PDF report:** Summarize the project design, encryption and decryption process, testing results, challenges, and limitations.
+- [ ] **GitHub repository link:** Submit a link containing the complete source code, `requirements.txt`, README, and supporting project files.
+
+**For the demonstration:** The assignment asks for Alice, Bob, and Carol connected to the same server, a verified and decrypted message from Alice to Bob, server logs showing ciphertext rather than plaintext, and malicious-server attack examples.
+
 ## Progress
 
 ### Ian
