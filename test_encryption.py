@@ -75,7 +75,7 @@ def test_encryption():
 
         # Now lets test what happens if someone changes the encrypted message.
         # Bob should reject it because the signature won't match.
-    print("\nTEST 2: A simulated malicious server changes a ciphertext byte but keeps Alice's original signature. Verification must fail.")
+        print("\nTEST 2: A simulated malicious server changes a ciphertext byte but keeps Alice's original signature. Verification must fail.")
         changed_ciphertext = bytearray(ciphertext)
 
         # Change one byte of the encrypted message
@@ -96,7 +96,7 @@ def test_encryption():
             raise AssertionError("ERROR: Changed message was accepted!")
 
         
-    print("\nTEST 3: Someone tries to decrypt Bob's AES key with Alice's private RSA key. Decryption must fail.")
+        print("\nTEST 3: Someone tries to decrypt Bob's AES key with Alice's private RSA key. Decryption must fail.")
         # Now lets see what happens if someone uses the wrong RSA private key.
         # The AES key was encrypted for Bob, so Alice's private key shouldn't work.
         try:
@@ -111,7 +111,7 @@ def test_encryption():
             print("PASS: Wrong RSA key rejected!")
 
         
-    print("\nTEST 4: Bob signs data that claims to be from Alice. Bob's valid signature must not pass verification using Alice's public key.")
+        print("\nTEST 4: Bob signs data that claims to be from Alice. Bob's valid signature must not pass verification using Alice's public key.")
         # Now lets test what happens if the message has the wrong signature.
         # Bob shouldn't accept it if someone else signed the message.
         wrong_signature = sign_message(data, bob_private)
