@@ -9,9 +9,10 @@ import threading
 
 from pathlib import Path # Allows for easier path handling
 from cryptography.hazmat.primitives import serialization # Converts cryptographic keys into bytes to be transferred/saved
-from crypto_utils import generate_key_pair, load_keys, save_keys 
+from crypto_utils import generate_key_pair, load_keys, save_keys, encrypt_and_sign
 
-from cryptography.hazmat.primitives.asymmetric import rsa
+from cryptography.hazmat.primitives.asymmetric import rsa # Used for RSA related checks
+from datetime import datetime, timezone
 
 # CSC 154 - Commit 3 - Use our JSON functions instead of sending regular text
 from protocol import send_json, receive_json
@@ -91,7 +92,8 @@ def receive_messages(reader, public_key_cache, key_lock):
 def show_menu():
     print("\n========== CHAT COMMANDS ==========")
     print("LIST    Show connected users")
-    print("KEY <username>    Retrieves selected user's public key")
+    print("KEY <username> Retrieves selected user's public key")
+    print("MSG <username> <message> Sends an encrypted message")
     print("HELP    Show this menu again")
     print("QUIT    Leave the chatroom")
     print("===================================\n")
@@ -142,6 +144,7 @@ def main():
 
     public_key_cache = {}
     key_lock = threading.Lock() # Helps prevents two threads from interfering with each other.
+    message_number = 0
     receive_thread = threading.Thread(
         target=receive_messages,
         args=(reader, public_key_cache, key_lock)
@@ -207,13 +210,40 @@ def main():
                     "type": "key_request",
                     "username": selected_user
                 })
+            elif user_input.split()[0].upper() == "MSG":
+                parts_of_command = user_input.split(maxsplit=2) # Need maxsplit=2 in order to allow multiple words in the message.
+
+                if len(parts_of_command) != 3:
+                    print("Invalid command, use: MSG <username> <message>")
+                    continue
+                recipient = parts_of_command[1]
+                plaintxt_msg = parts_of_command[2]
+
+                with key_lock:
+                    recipient_public_key = public_key_cache.get(recipient)
+
+                    if recipient_public_key is None:
+                        print(f"There is no public key cached for {recipient}. Use 'KEY {recipient}' first.")
+                        continue
+                message_number += 1
+                timestamp = datetime.now(timezone.utc).isoformat()
+
+                # Step 1: Encrypt and Sign The mssage:
+
+                try:
+                    encrypted_message = encrypt_and_sign(plaintxt_msg, username, recipient, message_number, timestamp, private_key, recipient_public_key)
+                    send_json(client_socket, encrypted_message)
+                    print(f"Sent encrypted signed message to {recipient}")
+                except ValueError:
+                    print(f"Unable to send encrypted signed message to {recipient}")
+
             elif command == "HELP":
                 # Just show the commands again
                 show_menu()
 
             else:
                 # We haven't added encrypted messages yet
-                print("Unknown command. Try LIST, HELP, or QUIT.")
+                print("Unknown command. Try LIST, KEY <username>, MSG <username> HELP, or QUIT.")
 
 
         except KeyboardInterrupt:

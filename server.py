@@ -223,8 +223,20 @@ def client_handler(client_socket, client_address):
                             "public_key": public_key
                         })
 
+                elif command == "secure_message":
+                    recipient = message.get("to")
 
-
+                    # Find the connection for the recipient:
+                    with clients_lock:
+                        client_info = clients.get(recipient)
+                    if client_info is None:
+                        send_message(client_socket, send_lock, {
+                            "type": "error",
+                            "message": f"{recipient} is not online for this message to be sent."
+                        })
+                        continue
+                    recipient_socket, recipient_lock = client_info
+                    send_message(recipient_socket, recipient_lock, message)
                 # QUIT (now sent as quit through JSON)
                 elif command == "quit":
                     # Tell the user goodbye and then leave the loop
@@ -236,7 +248,6 @@ def client_handler(client_socket, client_address):
                     break
 
                 else:
-                    # We haven't added encrypted messaging yet
                     # Don't use the old plaintext MESG, BCST or LOG commands
                     send_message(client_socket, send_lock, {
                         "type": "error",
