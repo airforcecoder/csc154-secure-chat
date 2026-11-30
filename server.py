@@ -11,6 +11,8 @@ import threading
 from cryptography.hazmat.primitives import serialization
 from cryptography.hazmat.primitives.asymmetric import rsa
 
+import base64 # Used to flip ciphertext byte
+
 # Use the JSON functions we made in Commit 1
 from protocol import send_json, receive_json
 
@@ -38,7 +40,7 @@ def send_message(client_socket, send_lock, message):
         send_json(client_socket, message)
 
 
-def client_handler(client_socket, client_address):
+def client_handler(client_socket, client_address, attack_mode):
     # This function handles one client in its own thread
     print("Connected with", client_address)
 
@@ -225,7 +227,17 @@ def client_handler(client_socket, client_address):
 
                 elif command == "secure_message":
                     recipient = message.get("to")
-
+                    if attack_mode == "ciphertext":
+                        ciphertext = bytearray(base64.b64decode(message["ciphertext"]))
+                        ciphertext[0] ^= 1 # XOR
+                        message["ciphertext"] = base64.b64encode(ciphertext).decode("ascii")
+                        print("Attack: Ciphertext modified.")
+                    elif attack_mode == "recipient":
+                        message["to"] = "Carol"
+                        print("Attack: recipient header modified.")
+                    elif attack_mode == "redirect":
+                        recipient = "Carol"
+                        print("Attack: Message was redirected to Carol.")
                     # Find the connection for the recipient:
                     with clients_lock:
                         client_info = clients.get(recipient)
@@ -238,6 +250,10 @@ def client_handler(client_socket, client_address):
                         continue
                     recipient_socket, recipient_lock = client_info
                     send_message(recipient_socket, recipient_lock, message)
+                    print(f"Relayed {username} to {recipient}: {message['ciphertext']}")
+                    if attack_mode == "replay":
+                        send_message(recipient_socket, recipient_lock, message)
+                        print("Attack: Replay attack.")
                 # QUIT (now sent as quit through JSON)
                 elif command == "quit":
                     # Tell the user goodbye and then leave the loop
@@ -315,10 +331,16 @@ def client_handler(client_socket, client_address):
 
 def main():
     # Server needs the port number from the command line
-    if len(sys.argv) != 2:
-        print("usage: python3 server.py <svr_port>")
+    if len(sys.argv) not in (2, 3):
+        print("Usage: python server.py <port> [attack]")
         sys.exit(1)
-
+    attack_mode = None
+    if len(sys.argv) == 3:
+        attack_mode = sys.argv[2]
+        if attack_mode not in ("ciphertext", "recipient", "redirect", "replay"):
+            print("Invalid attack mode.")
+            sys.exit(1)
+        print(f"Malicious server mode has been enabled with attack: {attack_mode}")
     # Convert the port into an int
     port = int(sys.argv[1])
 
@@ -355,7 +377,7 @@ def main():
             # Make a thread for this client
             client_thread = threading.Thread(
                 target=client_handler,
-                args=(client_socket, client_address)
+                args=(client_socket, client_address, attack_mode)
             )
 
             # This way client threads won't stop the server from closing
