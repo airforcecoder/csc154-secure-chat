@@ -230,6 +230,7 @@ def client_handler(client_socket, client_address):
                     with clients_lock:
                         client_info = clients.get(recipient)
                     if client_info is None:
+                        
                         send_message(client_socket, send_lock, {
                             "type": "error",
                             "message": f"{recipient} is not online for this message to be sent."

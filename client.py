@@ -9,7 +9,7 @@ import threading
 
 from pathlib import Path # Allows for easier path handling
 from cryptography.hazmat.primitives import serialization # Converts cryptographic keys into bytes to be transferred/saved
-from crypto_utils import generate_key_pair, load_keys, save_keys, encrypt_and_sign
+from crypto_utils import generate_key_pair, load_keys, save_keys, encrypt_and_sign, decrypt_and_verify
 
 from cryptography.hazmat.primitives.asymmetric import rsa # Used for RSA related checks
 from datetime import datetime, timezone
@@ -36,8 +36,10 @@ def key_register(username):
     return private_key, public_key
     
 
-def receive_messages(reader, public_key_cache, key_lock):
+def receive_messages(reader, public_key_cache, key_lock, private_key, username):
     # This still runs in its own thread so I can keep typing while messages come in
+
+    highest_accepted_message = {}
     while True:
         try:
             # Get the next JSON message from the server
@@ -53,7 +55,6 @@ def receive_messages(reader, public_key_cache, key_lock):
 
             # For now just print what came back
             # We'll make these look nicer after we get everything connected
-            print(message)
             if message_type == "key_response":
                 selected_user = message.get("username")
                 pem_text = message.get("public_key")
@@ -63,8 +64,8 @@ def receive_messages(reader, public_key_cache, key_lock):
                     continue
                 try:
                     received_public_key = serialization.load_pem_public_key(pem_text.encode("ascii"))
-                except ValueError:
-                    print("Invalid public key.")
+                except ValueError as e:
+                    print(f"Invalid public key: {e}")
                     continue
                 # Check RSA key type and size to ensure its 2048 bits at least
                 if not isinstance(received_public_key, rsa.RSAPublicKey) or received_public_key.key_size < 2048:
@@ -77,7 +78,30 @@ def receive_messages(reader, public_key_cache, key_lock):
                         print(f"Cached {selected_user}'s public key.")
                     else:
                         print(f"{selected_user}'s public key is already cached.")
+            elif message_type == "secure_message":
+                sender = message.get("from")
 
+                received_message_number = message.get("message_number")
+                if(type(received_message_number) is not int or received_message_number < 1):
+                    print("Message rejected: message number is invalid.")
+                    continue
+                if received_message_number <= highest_accepted_message.get(sender, 0): #Gets the highest accepted message number from the sender, if the sender doesn't exist, 0 is returned.
+                    print("Message rejected: Replay attack")
+                    continue
+                with key_lock:
+                    sender_public_key = public_key_cache.get(sender)
+                    # Check if the sender's public key is cached
+                    if sender_public_key is None:
+                        print(f"Public key not cached for {sender}. Use KEY {sender} first.")
+                        continue
+                try:
+                    plaintxt_msg = decrypt_and_verify(message, private_key, sender_public_key, username)
+                    highest_accepted_message[sender] = received_message_number # Counts for replay attack
+                    print(f"Signature has been verified for {sender}: {plaintxt_msg}")
+                except ValueError as e:
+                    print(f"Message rejected: {e}")
+            else:
+                print(message)
             # If the server says goodbye, stop receiving
             if message_type == "goodbye":
                 break
@@ -147,7 +171,7 @@ def main():
     message_number = 0
     receive_thread = threading.Thread(
         target=receive_messages,
-        args=(reader, public_key_cache, key_lock)
+        args=(reader, public_key_cache, key_lock, private_key, username)
     )
 
 
