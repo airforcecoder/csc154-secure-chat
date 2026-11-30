@@ -2,7 +2,8 @@
 # CSC 154 - Paced attack demo: server here + Alice, Bob and Carol in 3 windows
 #
 # Windows PowerShell:
-#   python demo_windows.py --mode ciphertext --delay 2
+#   python demo_windows.py --mode normal --delay 3
+#   python demo_windows.py --mode ciphertext --delay 3
 #   python demo_windows.py --mode replay --delay 2
 #
 # Starts our REAL server.py and client.py in a temporary directory, without
@@ -163,9 +164,12 @@ def run_demo(mode, delay, port):
     try:
         with tempfile.TemporaryDirectory(prefix="csc154-demo-") as folder:
             fingerprints = make_test_keys(folder)
-            section("SERVER WINDOW - MALICIOUS MODE: " + mode.upper())
+            section("SERVER WINDOW - " + ("NORMAL CHAT" if mode == "normal" else "MALICIOUS MODE: " + mode.upper()))
+            server_args = [sys.executable, "-u", str(HERE / "server.py"), str(port)]
+            if mode != "normal":
+                server_args.append(mode)
             server = subprocess.Popen(
-                [sys.executable, "-u", str(HERE / "server.py"), str(port), mode],
+                server_args,
                 cwd=folder, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
                 stderr=subprocess.STDOUT, text=True, encoding="utf-8",
                 errors="replace", bufsize=1
@@ -211,7 +215,11 @@ def run_demo(mode, delay, port):
             write_json(client_sockets["Alice"], {"type": "notice", "text": "Alice encrypts and signs Hello Bob before sending"})
             write_json(client_sockets["Alice"], {"type": "send", "value": "MSG Bob Hello Bob"})
 
-            if mode == "ciphertext":
+            if mode == "normal":
+                wait_for(events, "Bob", "Signature has been verified for Alice: Hello Bob")
+                result_role = "Bob"
+                result = "PASS: Bob VERIFIED and DECRYPTED Alice's original message."
+            elif mode == "ciphertext":
                 wait_for(events, "Bob", "Message rejected: Signature verification failed.")
                 result_role = "Bob"
                 result = "PASS: Bob REJECTED the server's altered ciphertext."
@@ -266,7 +274,7 @@ def run_demo(mode, delay, port):
 
 def main():
     parser = argparse.ArgumentParser(description="Paced live demo with separate Alice, Bob and Carol Windows terminals.")
-    parser.add_argument("--mode", choices=("ciphertext", "recipient", "redirect", "replay"), default="ciphertext")
+    parser.add_argument("--mode", choices=("normal", "ciphertext", "recipient", "redirect", "replay"), default="normal")
     parser.add_argument("--delay", type=float, default=2, help="Seconds between stages")
     parser.add_argument("--port", type=int, default=5054)
     parser.add_argument("--worker", nargs=4, metavar=("ROLE", "CONTROL_PORT", "SERVER_PORT", "DEMO_FOLDER"), help=argparse.SUPPRESS)
