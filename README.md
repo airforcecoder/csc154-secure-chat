@@ -74,15 +74,23 @@ Redirect attack: Carol rejects the message that was intended for Bob.
 Replay attack: The first/original message is accepted, but duplicates are rejected.
 ```
 
-### Separate-window attack demo (for the video)
+### Two-minute video: normal chat, then malicious-server attack
 
-Run `demo_windows.py` on Windows. It opens **three separate client terminals** (Alice, Bob, Carol), while the original terminal shows the malicious server. The script automatically registers users, checks public-key fingerprints, sends an encrypted message, and shows whether Bob or Carol rejects the attack.
+Use `demo_windows.py` on Windows. It runs the actual server and three actual clients in **four separate terminals** (server, Alice, Bob, Carol). The script automatically registers the demo users, checks their RSA public-key fingerprints, and sends an encrypted message. Temporary demo keys are used.
 
-Use a **6-second delay** between steps so the output is easier to follow when recording:
+**1. Normal chat** — show Bob accepting Alice's message and the server logging ciphertext:
+
+```powershell
+python demo_windows.py --mode normal --delay 6
+```
+
+**2. Malicious-server attack** — show the server changing one ciphertext byte and Bob rejecting the message:
 
 ```powershell
 python demo_windows.py --mode ciphertext --delay 6
 ```
+
+The script pauses between steps and leaves all four windows open until you press Enter in the original server terminal. Close the first demo before starting the next. For a shorter two-minute recording, you can use `--delay 3` or edit out pauses.
 
 Other attack examples:
 
