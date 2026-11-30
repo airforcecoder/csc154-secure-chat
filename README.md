@@ -74,6 +74,26 @@ Redirect attack: Carol rejects the message that was intended for Bob.
 Replay attack: The first/original message is accepted, but duplicates are rejected.
 ```
 
+### Separate-window attack demo (for the video)
+
+Run `demo_windows.py` on Windows. It opens **three separate client terminals** (Alice, Bob, Carol), while the original terminal shows the malicious server. The script automatically registers users, checks public-key fingerprints, sends an encrypted message, and shows whether Bob or Carol rejects the attack.
+
+Use a **6-second delay** between steps so the output is easier to follow when recording:
+
+```powershell
+python demo_windows.py --mode ciphertext --delay 6
+```
+
+Other attack examples:
+
+```powershell
+python demo_windows.py --mode recipient --delay 6
+python demo_windows.py --mode redirect --delay 6
+python demo_windows.py --mode replay --delay 6
+```
+
+It uses temporary demo keys and port 5054 by default. The windows stay open at the end until you press Enter in the server terminal. Run one attack at a time.
+
 ```powershell
 python test_public_keys.py
 ```
