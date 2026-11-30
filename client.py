@@ -81,6 +81,19 @@ def main():
     host = sys.argv[1]
     port = int(sys.argv[2])
 
+    username = input("Enter your username: ").strip()
+    try:
+        private_key, public_key = key_register(username)
+    except FileNotFoundError:
+        print("Error retrieviing keys for " + username)
+        return
+
+    # Converts public key into a PEM string that can be sent with JSON
+    public_key_pem = public_key.public_bytes(
+        encoding=serialization.Encoding.PEM,
+        format=serialization.PublicFormat.SubjectPublicKeyInfo
+    ).decode("ascii")
+
     # Make the TCP socket.
     client_socket = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
 
@@ -112,20 +125,11 @@ def main():
     # Start the thread.
     receive_thread.start()
 
-    
-    # CSC 154 - Commit 3 - Register the user with JSON instead of JOIN
-    # Just type the username now, we don't need to type JOIN anymore
-    username = input("Enter your username: ").strip()
-
-    # Make sure they actually typed something
-    while not username:
-        print("Please enter a username.")
-        username = input("Enter your username: ").strip()
-
-    # Send the username to the server using JSON
+    # Send the username and public key to the server using JSON
     send_json(client_socket, {
         "type": "register",
-        "username": username
+        "username": username,
+        "public_key": public_key_pem
     })
 
     # Show the commands after registering
