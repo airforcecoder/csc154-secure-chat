@@ -6,6 +6,7 @@
 import sys
 import socket
 import threading
+import hashlib
 
 from pathlib import Path # Allows for easier path handling
 from cryptography.hazmat.primitives import serialization # Converts cryptographic keys into bytes to be transferred/saved
@@ -16,6 +17,15 @@ from datetime import datetime, timezone
 
 # CSC 154 - Commit 3 - Use our JSON functions instead of sending regular text
 from protocol import send_json, receive_json
+
+
+# Make a fingerprint from a public key so we can check who it belongs to
+def get_fingerprint(public_key):
+    key_bytes = public_key.public_bytes(
+        encoding=serialization.Encoding.DER,
+        format=serialization.PublicFormat.SubjectPublicKeyInfo
+    )
+    return hashlib.sha256(key_bytes).hexdigest()
 
 def key_register(username):
     # Defines filepath for private and public .pem files, for RSA keys
@@ -36,7 +46,7 @@ def key_register(username):
     return private_key, public_key
     
 
-def receive_messages(reader, public_key_cache, key_lock, private_key, username):
+def receive_messages(reader, public_key_cache, key_lock, private_key, username, expected_fingerprints):
     # This still runs in its own thread so I can keep typing while messages come in
 
     highest_accepted_message = {}
@@ -58,20 +68,32 @@ def receive_messages(reader, public_key_cache, key_lock, private_key, username):
             if message_type == "key_response":
                 selected_user = message.get("username")
                 pem_text = message.get("public_key")
+                if not isinstance(selected_user, str):
+                    print("Invalid username in key response.")
+                    continue
                 # Check if the public key was provided
                 if not isinstance(pem_text, str):
                     print("Invalid public key.")
                     continue
                 try:
                     received_public_key = serialization.load_pem_public_key(pem_text.encode("ascii"))
-                except ValueError as e:
+                except (ValueError, UnicodeError) as e:
                     print(f"Invalid public key: {e}")
                     continue
                 # Check RSA key type and size to ensure its 2048 bits at least
                 if not isinstance(received_public_key, rsa.RSAPublicKey) or received_public_key.key_size < 2048:
                     print("Invalid RSA public key.")
                     continue
-                # Store public key in cache
+                # Only trust the key if its fingerprint matches the one we got from the user
+                with key_lock:
+                    trusted_fingerprint = expected_fingerprints.get(selected_user)
+                if trusted_fingerprint is None:
+                    print(f"Public key rejected for {selected_user}: no trusted fingerprint.")
+                    continue
+                if get_fingerprint(received_public_key) != trusted_fingerprint:
+                    print(f"Public key rejected for {selected_user}: fingerprint does not match.")
+                    continue
+                # Store the verified public key in cache
                 with key_lock:
                     if(selected_user not in public_key_cache):
                         public_key_cache[selected_user] = received_public_key
@@ -116,7 +138,8 @@ def receive_messages(reader, public_key_cache, key_lock, private_key, username):
 def show_menu():
     print("\n========== CHAT COMMANDS ==========")
     print("LIST    Show connected users")
-    print("KEY <username> Retrieves selected user's public key")
+    print("KEY <username> Retrieves a public key after checking its fingerprint")
+    print("FINGERPRINT Shows your own public key fingerprint")
     print("MSG <username> <message> Sends an encrypted message")
     print("HELP    Show this menu again")
     print("QUIT    Leave the chatroom")
@@ -146,6 +169,9 @@ def main():
         format=serialization.PublicFormat.SubjectPublicKeyInfo
     ).decode("ascii")
 
+    print("Your public key fingerprint:", get_fingerprint(public_key))
+    print("Share this directly with other users, not through the server.")
+
     # Make the TCP socket.
     client_socket = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
 
@@ -167,11 +193,12 @@ def main():
     # This thread still lets me receive messages while I'm typing
 
     public_key_cache = {}
+    expected_fingerprints = {}
     key_lock = threading.Lock() # Helps prevents two threads from interfering with each other.
     message_number = 0
     receive_thread = threading.Thread(
         target=receive_messages,
-        args=(reader, public_key_cache, key_lock, private_key, username)
+        args=(reader, public_key_cache, key_lock, private_key, username, expected_fingerprints)
     )
 
 
@@ -230,6 +257,14 @@ def main():
                     if selected_user in public_key_cache:
                         print(f"{selected_user}'s public key is already in the public key cache.")
                         continue
+                # Get the fingerprint directly from the other user before requesting the key
+                print(f"Get {selected_user}'s fingerprint from them directly, not from the server.")
+                expected = input("Enter their SHA-256 fingerprint: ").strip().lower().replace(":", "")
+                if len(expected) != 64 or any(ch not in "0123456789abcdef" for ch in expected):
+                    print("Invalid fingerprint. Enter 64 hex characters.")
+                    continue
+                with key_lock:
+                    expected_fingerprints[selected_user] = expected
                 send_json(client_socket, {
                     "type": "key_request",
                     "username": selected_user
@@ -261,13 +296,16 @@ def main():
                 except ValueError:
                     print(f"Unable to send encrypted signed message to {recipient}")
 
+            elif command == "FINGERPRINT":
+                print("Your public key fingerprint:", get_fingerprint(public_key))
+
             elif command == "HELP":
                 # Just show the commands again
                 show_menu()
 
             else:
                 # We haven't added encrypted messages yet
-                print("Unknown command. Try LIST, KEY <username>, MSG <username> HELP, or QUIT.")
+                print("Unknown command. Try LIST, KEY, FINGERPRINT, MSG, HELP, or QUIT.")
 
 
         except KeyboardInterrupt:
