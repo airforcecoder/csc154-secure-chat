@@ -2,7 +2,11 @@
 
 Ian Wright and Tony Tan
 
-We're using my (Ian) CSC 138 chat program as the starting point. For this project, we're changing it so users can send encrypted messages through a server instead of just sending regular text.
+We're using my (Ian) CSC 138 chat program as the starting point. We modified it so that users can send encrypted and digitally signed messages through the TCP server instead of unencrypted plain text.
+
+Encryption and Decryption:
+
+Users will have their own 2048-bit RSA public and private keys.
 
 ## Setup
 
@@ -16,6 +20,11 @@ Start the server:
 
 ```powershell
 python server.py 5000
+```
+Start the client(s), each on a separate terminal:
+
+```powershell
+python client.py 127.0.0.1 5000
 ```
 
 Now register the clients as Alice, Bob, and Carol. Enter the password for generating or loading the user's RSA keys.
@@ -40,22 +49,30 @@ MSG Bob Hello Bob
 Client Commands
 ```bash
 LIST (Shows connected users)
-KEY <username> Retrieves and caches a user's public key
+KEY <username> Retrieves and caches the public key for the user
 MSG <username> <message> Sends an encrypted message
 HELP Displays available commands
-QUIT Disconnects from the server.
+QUIT Disconnects from the server
 ```
 
-Malicious Server Mode
+Malicious Server Mode (Only one server should be up at a time; terminate the previous normal/malicious server before starting a new one)
 ```bash
 python server.py 5000 ciphertext
 python server.py 5000 recipient
 python server.py 5000 redirect
 python server.py 5000 replay
 ```
-For this setup, Alice should retrieve bob's public Key, while Bob and Carol retrieves Alice's public key.
+For this setup, Alice should retrieve bob's public Key, while Bob and Carol retrieve Alice's public key.
 
 Send a message from Alice to Bob to showcase each attack. Must restart the server and clients between tests.
+
+Expected results:
+```bash
+Ciphertext attack: The message will be rejected due to failed signature verification.
+Recipient header modification: Bob will reject the modified recipient header.
+Redirect attack: Carol rejects the message that was intended for Bob.
+Replay attack: The first/original message is accepted, but duplicates are rejected.
+```
 
 ```powershell
 python test_public_keys.py
@@ -90,8 +107,8 @@ The tests for encryption, signatures, wrong keys and changed messages passed.
 
 ## Notes
 
-The encryption works in our local tests, but the actual chat messages aren't connected yet. The current `client.py` also doesn't send a public key when registering, so it won't register with the updated server until Step 8 is finished.
+Normal encrypted communication works, and the application was able to defend against all four attacks.
+Server logs the cipher text instead of plain text messages. Replay protection resets on client restarts, and our public key distribution relies on trusting the server.
 
-We'll update the client instructions once that part works.
 
 Don't include private keys or passwords in GitHub or the ZIP. The `keys/` folder is ignored by Git.
