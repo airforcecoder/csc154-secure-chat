@@ -1,48 +1,46 @@
-
 # test_keys.py
-# CSC 154 - Commit 4 - Test our RSA keys
+# CSC 154 - Test RSA key generation, saving and password protection
 
-from getpass import getpass
+import os
+import tempfile
 from crypto_utils import generate_key_pair, save_keys, load_keys
 
 
-# This function tests if we can save and load our RSA keys.
-# We also want to make sure the wrong password doesn't work.
 def test_keys():
-    username = "alice"
+    # Use a temporary folder so the test never overwrites real users' keys.
+    original_dir = os.getcwd()
+    with tempfile.TemporaryDirectory() as test_dir:
+        try:
+            os.chdir(test_dir)
+            username = "test_alice"
+            password = "temporary-test-password"
 
-    # Ask for a password so we don't put it directly in our code.
-    password = getpass("Enter a password for Alice: ")
+            print("\nTEST 1: Generate Alice's RSA key pair and save the private key with password protection.")
+            private_key, public_key = generate_key_pair()
+            save_keys(username, password, private_key, public_key)
+            assert os.path.exists("keys/test_alice_private.pem")
+            assert os.path.exists("keys/test_alice_public.pem")
+            with open("keys/test_alice_private.pem", "rb") as key_file:
+                saved_private = key_file.read()
+            assert b"ENCRYPTED PRIVATE KEY" in saved_private
+            print("PASS: Both PEM key files were saved and the private key is encrypted.")
 
-    if not password:
-        print("Password cannot be empty.")
-        return
+            print("\nTEST 2: Alice enters her correct password. The program must load the same RSA keys.")
+            loaded_private, loaded_public = load_keys(username, password)
+            assert private_key.private_numbers() == loaded_private.private_numbers()
+            assert public_key.public_numbers() == loaded_public.public_numbers()
+            print("PASS: The correct password loaded Alice's original keys.")
 
-    # First make a new pair of RSA keys.
-    private_key, public_key = generate_key_pair()
-
-    # Save both keys to their files.
-    save_keys(username, password, private_key, public_key)
-
-    # Try loading the keys back with the correct password.
-    loaded_private, loaded_public = load_keys(username, password)
-
-    # Check that the keys we loaded are the same ones we saved.
-    if (private_key.private_numbers() == loaded_private.private_numbers()
-            and public_key.public_numbers() == loaded_public.public_numbers()):
-        print("Keys loaded correctly!")
-    else:
-        print("ERROR: Keys don't match!")
-
-    # Now try loading the private key with the wrong password.
-    try:
-        load_keys(username, password + "_wrong")
-        print("ERROR: Wrong password was accepted!")
-
-    except ValueError:
-        print("Wrong password rejected!")
+            print("\nTEST 3: Someone tries to load Alice's private RSA key using the wrong password. Access must be rejected.")
+            try:
+                load_keys(username, password + "_wrong")
+            except ValueError:
+                print("PASS: The wrong password was rejected.")
+            else:
+                raise AssertionError("ERROR: The wrong password unlocked Alice's private key!")
+        finally:
+            os.chdir(original_dir)
 
 
-# Run the test when we start this file.
 if __name__ == "__main__":
     test_keys()
