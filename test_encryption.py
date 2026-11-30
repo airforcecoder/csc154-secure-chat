@@ -24,6 +24,7 @@ import base64
 # This function tests sending an encrypted message from Alice to Bob.
 # We want to make sure Bob can verify it and get the original message back.
 def test_encryption():
+    print("\nTEST 1: Alice signs and encrypts a message for Bob. Bob verifies the signature and decrypts the original text.")
     # Make RSA keys for Alice and Bob
     alice_private, alice_public = generate_key_pair()
     bob_private, bob_public = generate_key_pair()
@@ -69,11 +70,12 @@ def test_encryption():
 
         # Make sure Bob got the same message Alice sent
         assert decrypted_message == message
-        print("Encryption test passed!")
+        print("PASS: Encryption test passed!")
 
 
         # Now lets test what happens if someone changes the encrypted message.
         # Bob should reject it because the signature won't match.
+        print("\nTEST 2: A simulated malicious server changes a ciphertext byte but keeps Alice's original signature. Verification must fail.")
         changed_ciphertext = bytearray(ciphertext)
 
         # Change one byte of the encrypted message
@@ -89,11 +91,12 @@ def test_encryption():
         valid = verify_signature(changed_data, signature, alice_public)
 
         if not valid:
-            print("Changed message rejected!")
+            print("PASS: Changed message rejected!")
         else:
             raise AssertionError("ERROR: Changed message was accepted!")
 
         
+        print("\nTEST 3: Someone tries to decrypt Bob's AES key with Alice's private RSA key. Decryption must fail.")
         # Now lets see what happens if someone uses the wrong RSA private key.
         # The AES key was encrypted for Bob, so Alice's private key shouldn't work.
         try:
@@ -105,9 +108,10 @@ def test_encryption():
 
         except ValueError:
             # The wrong private key couldn't decrypt it
-            print("Wrong RSA key rejected!")
+            print("PASS: Wrong RSA key rejected!")
 
         
+        print("\nTEST 4: Bob signs data that claims to be from Alice. Bob's valid signature must not pass verification using Alice's public key.")
         # Now lets test what happens if the message has the wrong signature.
         # Bob shouldn't accept it if someone else signed the message.
         wrong_signature = sign_message(data, bob_private)
@@ -116,7 +120,7 @@ def test_encryption():
         valid = verify_signature(data, wrong_signature, alice_public)
 
         if not valid:
-            print("Wrong signature rejected!")
+            print("PASS: Wrong signature rejected!")
         else:
             raise AssertionError("ERROR: Wrong signature was accepted!")
 
@@ -132,6 +136,7 @@ def test_encryption():
 # This function tests our full encryption and decryption process.
 # Alice sends an encrypted message and Bob checks it before reading it.
 def test_full_message():
+    print("\nTEST 5: Full secure message flow: Alice encrypts and signs, then Bob verifies and decrypts.")
     # Make keys for Alice and Bob
     alice_private, alice_public = generate_key_pair()
     bob_private, bob_public = generate_key_pair()
@@ -159,8 +164,9 @@ def test_full_message():
 
     # Make sure Bob received the correct message
     assert message == "Hello Bob!"
-    print("Full message test passed!")
+    print("PASS: Full message test passed!")
 
+    print("\nTEST 6: A simulated malicious server changes a signed message number from 1 to 2. Signature verification must fail.")
     # Now change the message number to see if the signature catches it
     changed_message = secure_message.copy()
     changed_message["message_number"] = 2
@@ -175,10 +181,11 @@ def test_full_message():
         raise AssertionError("ERROR: Changed message was accepted!")
 
     except ValueError:
-        print("Changed message number rejected!")
+        print("PASS: Changed message number rejected!")
 
 
     
+    print("\nTEST 7: A simulated malicious server changes the signed recipient from Bob to Carol. The client must reject it.")
     # Now lets test someone changing who the message is going to.
     # Alice sent it to Bob, so changing it to Carol should fail.
     changed_recipient = secure_message.copy()
@@ -196,13 +203,14 @@ def test_full_message():
     except ValueError as e:
         # The signature should fail because the recipient was changed
         assert str(e) == "Signature verification failed."
-        print("Changed recipient rejected!")
+        print("PASS: Changed recipient rejected!")
 
     else:
         raise AssertionError("ERROR: Changed recipient was accepted!")
 
 
 
+    print("\nTEST 8: A simulated malicious server changes the RSA-encrypted AES key but leaves Alice's signature unchanged. Verification must fail.")
     # Now lets test someone changing the encrypted AES key.
     # Bob should reject it because the signature won't match.
     changed_key_message = secure_message.copy()
@@ -226,13 +234,14 @@ def test_full_message():
     except ValueError as e:
         # The signature should fail before Bob tries to decrypt
         assert str(e) == "Signature verification failed."
-        print("Changed AES key rejected!")
+        print("PASS: Changed AES key rejected!")
 
     else:
         raise AssertionError("ERROR: Changed AES key was accepted!")
 
 
 
+    print("\nTEST 9: A simulated malicious server corrupts Alice's signature. Verification must fail.")
     # This tests what happens if someone changes the signature.
     # Bob should reject the message because the signature is no longer valid.
     changed_signature_message = secure_message.copy()
@@ -256,10 +265,31 @@ def test_full_message():
     except ValueError as e:
         # The signature should fail before Bob decrypts anything
         assert str(e) == "Signature verification failed."
-        print("Corrupted signature rejected!")
+        print("PASS: Corrupted signature rejected!")
 
     else:
         raise AssertionError("ERROR: Corrupted signature was accepted!")
+
+
+
+    print("\nTEST 10: A simulated malicious server creates its own RSA keys and a valid signature, then claims its message came from Alice. Bob must reject that signature using Alice's real public key.")
+    attacker_private, attacker_public = generate_key_pair()
+    forged = encrypt_and_sign("I am Alice", "alice", "bob", 2, timestamp, attacker_private, bob_public)
+    forged_data = make_signed_data(
+        forged["from"], forged["to"], forged["message_number"], forged["timestamp"],
+        base64.b64decode(forged["encrypted_key"]),
+        base64.b64decode(forged["nonce"]),
+        base64.b64decode(forged["ciphertext"])
+    )
+    forged_signature = base64.b64decode(forged["signature"])
+    assert verify_signature(forged_data, forged_signature, attacker_public)
+    try:
+        decrypt_and_verify(forged, bob_private, alice_public, "bob")
+    except ValueError as e:
+        assert str(e) == "Signature verification failed."
+        print("PASS: The attacker's signature was valid under its own key, but Bob rejected it as Alice's.")
+    else:
+        raise AssertionError("ERROR: An attacker impersonated Alice!")
 
 
 # Run both tests
