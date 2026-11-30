@@ -2,7 +2,7 @@
 
 Ian Wright and Tony Tan
 
-We're using my CSC 138 chat program as the starting point. For this project we're changing it so users can send encrypted messages through a server instead of just sending regular text.
+We're using my (Ian) CSC 138 chat program as the starting point. For this project, we're changing it so users can send encrypted messages through a server instead of just sending regular text.
 
 ## Setup
 
@@ -18,7 +18,44 @@ Start the server:
 python server.py 5000
 ```
 
-For now, open another terminal and test the public keys:
+Now register the clients as Alice, Bob, and Carol. Enter the password for generating or loading the user's RSA keys.
+
+Before sending a message, users must retrieve each other's public key.
+
+For Example:
+
+On Alice's
+```bash
+KEY Bob
+```
+On Bob's
+```bash
+KEY Alice
+```
+Now Alice can send encrypted messages to Bob:
+```bash
+MSG Bob Hello Bob
+```
+
+Client Commands
+```bash
+LIST (Shows connected users)
+KEY <username> Retrieves and caches a user's public key
+MSG <username> <message> Sends an encrypted message
+HELP Displays available commands
+QUIT Disconnects from the server.
+```
+
+Malicious Server Mode
+```bash
+python server.py 5000 ciphertext
+python server.py 5000 recipient
+python server.py 5000 redirect
+python server.py 5000 replay
+```
+For this setup, Alice should retrieve bob's public Key, while Bob and Carol retrieves Alice's public key.
+
+Send a message from Alice to Bob to showcase each attack. Must restart the server and clients between tests.
 
 ```powershell
 python test_public_keys.py
@@ -43,12 +80,12 @@ The tests for encryption, signatures, wrong keys and changed messages passed.
 - [x] Step 7: Server stores public keys and responds to key requests
 
 ### Tony
-- [ ] Step 8: Load keys in the client and check other users' public keys
-- [ ] Steps 9-11: Send, receive and verify encrypted messages
-- [ ] Step 12: Malicious server tests
+- [x] Step 8: Load keys in the client and check other users' public keys
+- [x] Steps 9-11: Send, receive and verify encrypted messages
+- [x] Step 12: Malicious server tests
 
 ### Both
-- [ ] Test with Alice, Bob and Carol
+- [x] Test with Alice, Bob and Carol
 - [ ] Finish the video, report and ZIP
 
 ## Notes
