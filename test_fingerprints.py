@@ -37,18 +37,21 @@ def test_fingerprints():
 
     bob_fingerprint = get_fingerprint(bob_public)
 
+    print("\nTEST 1: Alice receives Bob's real public key and checks its independently trusted fingerprint. It must be accepted.")
     valid_cache = check_key_response(bob_public, bob_fingerprint)
     assert "Bob" in valid_cache
     assert valid_cache["Bob"].public_numbers() == bob_public.public_numbers()
-    print("Correct public key accepted!")
+    print("PASS: Correct public key accepted!")
 
+    print("\nTEST 2: A simulated malicious server substitutes its own valid RSA key for Bob's. The fingerprint mismatch must be rejected.")
     fake_cache = check_key_response(fake_public, bob_fingerprint)
     assert "Bob" not in fake_cache
-    print("Fake public key rejected!")
+    print("PASS: Fake public key rejected!")
 
+    print("\nTEST 3: Alice has no independently trusted fingerprint for Bob. The server-provided key must be rejected.")
     missing_cache = check_key_response(bob_public)
     assert "Bob" not in missing_cache
-    print("Public key without trusted fingerprint rejected!")
+    print("PASS: Public key without trusted fingerprint rejected!")
 
 
 if __name__ == "__main__":
