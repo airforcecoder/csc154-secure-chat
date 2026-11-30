@@ -11,6 +11,8 @@ from pathlib import Path # Allows for easier path handling
 from cryptography.hazmat.primitives import serialization # Converts cryptographic keys into bytes to be transferred/saved
 from crypto_utils import generate_key_pair, load_keys, save_keys 
 
+from cryptography.hazmat.primitives.asymmetric import rsa
+
 # CSC 154 - Commit 3 - Use our JSON functions instead of sending regular text
 from protocol import send_json, receive_json
 
@@ -20,7 +22,7 @@ def key_register(username):
     public_path = Path("keys") / f"{username}_public.pem"
 
     # Load key if it exists
-    if private_path.exists():
+    if private_path.exists() and public_path.exists():
         password = input("Enter your password for RSA Key: ")
         return load_keys(username, password)
 
@@ -33,7 +35,7 @@ def key_register(username):
     return private_key, public_key
     
 
-def receive_messages(reader):
+def receive_messages(reader, public_key_cache, key_lock):
     # This still runs in its own thread so I can keep typing while messages come in
     while True:
         try:
@@ -51,6 +53,29 @@ def receive_messages(reader):
             # For now just print what came back
             # We'll make these look nicer after we get everything connected
             print(message)
+            if message_type == "key_response":
+                selected_user = message.get("username")
+                pem_text = message.get("public_key")
+                # Check if the public key was provided
+                if not isinstance(pem_text, str):
+                    print("Invalid public key.")
+                    continue
+                try:
+                    received_public_key = serialization.load_pem_public_key(pem_text.encode("ascii"))
+                except ValueError:
+                    print("Invalid public key.")
+                    continue
+                # Check RSA key type and size to ensure its 2048 bits at least
+                if not isinstance(received_public_key, rsa.RSAPublicKey) or received_public_key.key_size < 2048:
+                    print("Invalid RSA public key.")
+                    continue
+                # Store public key in cache
+                with key_lock:
+                    if(selected_user not in public_key_cache):
+                        public_key_cache[selected_user] = received_public_key
+                        print(f"Cached {selected_user}'s public key.")
+                    else:
+                        print(f"{selected_user}'s public key is already cached.")
 
             # If the server says goodbye, stop receiving
             if message_type == "goodbye":
@@ -66,6 +91,7 @@ def receive_messages(reader):
 def show_menu():
     print("\n========== CHAT COMMANDS ==========")
     print("LIST    Show connected users")
+    print("KEY <username>    Retrieves selected user's public key")
     print("HELP    Show this menu again")
     print("QUIT    Leave the chatroom")
     print("===================================\n")
@@ -113,9 +139,12 @@ def main():
     
     # CSC 154 - Commit 3 - Use our JSON reader for incoming messages
     # This thread still lets me receive messages while I'm typing
+
+    public_key_cache = {}
+    key_lock = threading.Lock() # Helps prevents two threads from interfering with each other.
     receive_thread = threading.Thread(
         target=receive_messages,
-        args=(reader,)
+        args=(reader, public_key_cache, key_lock)
     )
 
 
@@ -163,7 +192,21 @@ def main():
                     "type": "quit"
                 })
                 break
+            elif user_input.split()[0].upper() == "KEY":
+                parts_of_command = user_input.split()
+                if(len(parts_of_command) != 2):
+                    print("Invalid command, use: KEY <username>")
+                    continue
+                selected_user = parts_of_command[1]
 
+                with key_lock:
+                    if selected_user in public_key_cache:
+                        print(f"{selected_user}'s public key is already in the public key cache.")
+                        continue
+                send_json(client_socket, {
+                    "type": "key_request",
+                    "username": selected_user
+                })
             elif command == "HELP":
                 # Just show the commands again
                 show_menu()
