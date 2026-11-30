@@ -7,9 +7,31 @@ import sys
 import socket
 import threading
 
+from pathlib import Path # Allows for easier path handling
+from cryptography.hazmat.primitives import serialization # Converts cryptographic keys into bytes to be transferred/saved
+from crypto_utils import generate_key_pair, load_keys, save_keys 
+
 # CSC 154 - Commit 3 - Use our JSON functions instead of sending regular text
 from protocol import send_json, receive_json
 
+def key_register(username):
+    # Defines filepath for private and public .pem files, for RSA keys
+    private_path = Path("keys") / f"{username}_private.pem"
+    public_path = Path("keys") / f"{username}_public.pem"
+
+    # Load key if it exists
+    if private_path.exists():
+        password = input("Enter your password for RSA Key: ")
+        return load_keys(username, password)
+
+    # No Key Exists, generate key
+    password = input("Enter password for new RSA Key:")
+    private_key, public_key = generate_key_pair()
+
+    save_keys(username, password, private_key, public_key)
+
+    return private_key, public_key
+    
 
 def receive_messages(reader):
     # This still runs in its own thread so I can keep typing while messages come in
